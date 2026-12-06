@@ -265,6 +265,14 @@ function listStyleNone(node) {
 
 /* A ul/ol: "• " per item, plain lines for example lists and unmarked items, and no line at all
  * for an item left empty (a dropped web link). */
+/* Jitendex's list of sense groups, or of the senses in one group. */
+function isSenseList(node) {
+  if (node.data && node.data.content === "sense-groups") return true;
+  const items = Array.isArray(node.content) ? node.content : [node.content];
+  return items.some((it) => it && typeof it === "object" && it.data &&
+                    (it.data.content === "sense" || it.data.content === "sense-group"));
+}
+
 function flattenList(node) {
   const plain = isExampleList(node);
   let items = node.content ?? "";
@@ -362,6 +370,17 @@ function imageText(node, marker = pictureMarker) {
   return label;
 }
 
+/* One antonym as a line: "↔ 一般② ordinary; average". The parts arrive as
+ * adjacent spans, so the target word and its glosses can touch ("普遍universal"). */
+function antonymNote(text) {
+  let line = pyStrip(text.replace(/\s+/gu, " "));
+  if (!line) return "";
+  line = line.replace(/^antonym\s*:?\s*/iu, "");
+  line = line.replace(/ (?=[\u2460-\u2473])/gu, "");  // the sense number stays on its word: 一般②
+  line = line.replace(/([\u3040-\u30ff\u3400-\u9fff\uf900-\ufaff\u2460-\u2473）)])(?=[A-Za-z(])/gu, "$1 ");
+  return "↔ " + line;
+}
+
 /* Recursively extract display text from Yomitan structured content, using
  * the semantic data-content attributes from Jitendex. */
 function flattenStructuredContent(content) {
@@ -378,7 +397,10 @@ function flattenStructuredContent(content) {
     const data = isPlainObject(content.data) ? content.data : {};
     const dc = data.content || "";
     const cls = data.class || "";
-    const text = flattenStructuredContent(inner);
+    // Jitendex's source line ("JMdict | Tatoeba [1]") is links; their text names the source.
+    const text = flattenStructuredContent(dc === "attribution"
+      ? (Array.isArray(inner) ? inner : [inner]).map((p) => (isPlainObject(p) && p.tag === "a" ? p.content ?? "" : p))
+      : inner);
 
     if (tag === "br") return "\n";
     // A web link cannot be followed on the device (Pixiv's 続きを読む, Nico/Pixiv's site names).
@@ -436,6 +458,9 @@ function flattenStructuredContent(content) {
     if (dc === "sense-group" && (tag === "li" || tag === "div")) return text + "\n";
     if (dc === "sense" && tag === "li") return text;
 
+    if (dc === "info-gloss-label") return "";  // "Explanation": the arrow already marks the note
+    if (dc === "info-gloss-content") return text + "\n";
+    if (dc === "info-gloss" && cls === "extra-box") return "  → " + text;
     if (dc === "sense-note-label") return text + ": ";
     if (dc === "sense-note-content") return text + "\n";
     if (dc === "sense-note" && cls === "extra-box") return "  → " + text;
@@ -446,6 +471,16 @@ function flattenStructuredContent(content) {
     if (dc === "example-keyword") return text;
 
     if (dc === "xref" && cls === "extra-box") return "";
+    // Antonyms: one "↔ 一般② ordinary; average" line each, which the device sets as an
+    // indented upright note. Jitendex wraps each in an "antonym" block; yomitan-import lists them
+    // in an "antonyms" ul ("antonym: 一般 ordinary; average").
+    if (dc === "antonym") return "\n" + antonymNote(text) + "\n";
+    if (dc === "antonyms" && tag === "ul") {
+      const items = Array.isArray(inner) ? inner : [inner];
+      const notes = items.map((item) => antonymNote(flattenStructuredContent(
+        isPlainObject(item) && item.tag === "li" ? (item.content ?? "") : item)));
+      return "\n" + notes.filter(Boolean).join("\n") + "\n";
+    }
     if (dc === "reference-label") return text + " ";
 
     if (dc === "forms") return "";
@@ -455,7 +490,11 @@ function flattenStructuredContent(content) {
       if (dc === "extra-info") return text;
       return pyStrip(text) ? "\n" + text + "\n" : "";
     }
-    if (tag === "ol" || tag === "ul") return flattenList(content);
+    if (tag === "ol" || tag === "ul") {
+      // Jitendex's sense lists are laid out by the sense-group/sense handlers above.
+      if (isSenseList(content)) return text;
+      return flattenList(content);
+    }
 
     return text;
   }
