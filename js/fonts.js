@@ -232,7 +232,12 @@ function extractKerning(font, codepoints, ppem) {
   const gidSet = new Set(gidToCps.keys());
 
   const raw = new Map(); // "lg,rg" → design units
-  for (const [key, val] of font.kernPairs()) {
+  // Fonts often ship the same pairs in both the legacy kern table and GPOS
+  // (DejaVu Sans does), and summing them doubles every pair. Like HarfBuzz and
+  // fontconvert_sdcard.py, prefer GPOS and read the legacy table only when the
+  // GPOS 'kern' feature has no PairPos lookup.
+  const legacyKern = font.gposHasKernPairPos() ? [] : font.kernPairs();
+  for (const [key, val] of legacyKern) {
     const [lg, rg] = key.split(",").map(Number);
     if (gidSet.has(lg) && gidSet.has(rg)) {
       raw.set(key, (raw.get(key) || 0) + val);

@@ -287,6 +287,24 @@ class SfntFont {
     return this.view.getInt16(pos);
   }
 
+  /* True when the GPOS 'kern' feature has a PairPos lookup (type 2, also
+   * behind an Extension), the only kind gposKernPairs reads. */
+  gposHasKernPairPos() {
+    if (!this.tables.has("GPOS")) return false;
+    const v = this.view;
+    const gpos = this.tables.get("GPOS").offset;
+    const lookups = this._lookups(gpos);
+    for (const li of this._featureLookupIndices(gpos, ["kern"])) {
+      const lookup = lookups[li];
+      if (!lookup) continue;
+      for (const subOff of lookup.subs) {
+        const type = lookup.type === 9 ? v.getUint16(subOff + 2) : lookup.type;
+        if (type === 2) return true;
+      }
+    }
+    return false;
+  }
+
   /* Accumulate GPOS kern-feature pair adjustments into `raw`
    * (Map "leftGid,rightGid" → design units). `gidSet` limits extraction to
    * glyphs of interest, mirroring the Python extractor. */
