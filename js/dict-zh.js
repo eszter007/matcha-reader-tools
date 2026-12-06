@@ -49,6 +49,27 @@ function pinyinToMarks(numbered) {
   return marked.replace(/(?<=\S) r(?=$|[\s,·])/g, "r");
 }
 
+const PINYIN_VOWEL_START_RE = /^[aāáǎàoōóǒòeēéěè]/i;
+
+/* Tone-marked syllables written as words, the way dictionaries print them: "Zhōng guó" ->
+ * "Zhōngguó", "Xī ān" -> "Xī'ān". A capital starts a new word (Běijīng Dàxué), and separators
+ * (commas, ·) keep their spaces. */
+function joinPinyinWords(marked) {
+  let out = "";
+  let prevSyllable = false;
+  for (const token of marked.split(" ")) {
+    if (!token) continue;
+    const syllable = /^\p{L}/u.test(token);
+    if (syllable && prevSyllable && !isUpper(token[0])) {
+      out += (PINYIN_VOWEL_START_RE.test(token) ? "'" : "") + token;
+    } else {
+      out += (out ? " " : "") + token;
+    }
+    prevSyllable = syllable;
+  }
+  return out;
+}
+
 const ZHUYIN_INITIALS = [
   ["zh", "ㄓ"], ["ch", "ㄔ"], ["sh", "ㄕ"], ["b", "ㄅ"], ["p", "ㄆ"], ["m", "ㄇ"], ["f", "ㄈ"],
   ["d", "ㄉ"], ["t", "ㄊ"], ["n", "ㄋ"], ["l", "ㄌ"], ["g", "ㄍ"], ["k", "ㄎ"], ["h", "ㄏ"],
@@ -246,19 +267,28 @@ const CEDICT_LINE_RE = /^(\S+)\s+(\S+)\s+\[([^\]]*)\](?:\s+\{([^}]*)\})?\s+\/(.*
 // cccedict-canto-readings: "繁 简 [pin1 yin1] {jyut6 ping3}" with no glosses.
 const CANTO_READING_RE = /^(\S+)\s+(\S+)\s+\[([^\]]*)\]\s+\{([^}]*)\}/;
 
-function formatDefinitionCedict(trad, simp, pinyin, glosses, zhuyin, jyutping = "", level = "", examples = null) {
-  let reading = pinyinToMarks(pinyin);
+// Opens the word-level example block; the device draws it as a heading after the senses, since a
+// sentence is matched to the word, not to one of its senses.
+const EXAMPLES_HEADING = "例句 · EXAMPLES";  // also in convert_jmdict.py and the firmware
+
+function formatDefinitionCedict(trad, simp, pinyin, glosses, zhuyin, jyutping = "", level = "", examples = null,
+                                simplifiedFirst = false) {
+  let reading = joinPinyinWords(pinyinToMarks(pinyin));
   if (zhuyin) reading += " " + pinyinToZhuyin(pinyin);
   if (jyutping) reading += " · " + jyutping;
   // The device's entry renderer speaks Jitendex's layout: "• gloss" bullets, one sense per
   // blank-line-separated group, "→ note" lines, and any other line an example sentence. An
   // entry without bullets is taken for a names dictionary and gets every line numbered.
-  const parts = ["【" + reading + "】"];
+  // The "→ both scripts" line comes first: the panel takes an entry's opening arrow line as
+  // that entry's header, also for the second and later entries of a word.
+  // Every entry gets one, also when both scripts agree, so no entry inherits the header before it.
+  const parts = [trad === simp ? `→ ${simp}` : simplifiedFirst ? `→ ${simp} / ${trad}` : `→ ${trad} / ${simp}`];
+  parts.push("【" + reading + "】");
   if (level) parts.push(`[${level}]`);  // a tag line: the device shows it on the entry's grammar line
-  if (trad !== simp) parts.push(`→ ${trad} / ${simp}`);
   const shown = glosses.filter((g) => g).map(prettifyCedictGloss).slice(0, 12);
   for (const g of shown) parts.push(`• ${g}\n`);
   // Example sentences, each with its translation on the next line.
+  if (examples && examples.length) parts.push(EXAMPLES_HEADING);
   for (const [sentence, translation] of (examples || [])) {
     parts.push(sentence);
     if (translation) parts.push(translation);
@@ -485,9 +515,10 @@ function convertCedict(text, opts = {}) {
     const level = levels.get(e.simp) || levels.get(e.trad) || "";
     const readingCanto = e.canto || jyutping.get(cantoKey(e.trad, e.simp, e.pinyin)) || "";
     const definition = formatDefinitionCedict(e.trad, e.simp, e.pinyin, e.glosses, zhuyin, readingCanto, level,
-                                              examples ? examples[idx] : null);
+                                              examples ? examples[idx] : null, examplesScript === "simplified");
     const def = zhEncoder.encode(definition);
-    const target = splitNames && isProperNounPinyin(e.pinyin, e.glosses) ? names : records;
+    // A graded word (中国, HSK 1) is vocabulary even where CC-CEDICT capitalises it as a name.
+    const target = splitNames && !level && isProperNounPinyin(e.pinyin, e.glosses) ? names : records;
     const hws = e.trad === e.simp ? [e.trad] : [e.trad, e.simp];  // both forms, once each
     for (const hw of hws) {
       const hwBytes = zhEncoder.encode(hw);
