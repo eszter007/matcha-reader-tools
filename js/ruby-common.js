@@ -97,7 +97,7 @@ async function askBySentence(passages, wants, weight, limit, ask, onBatch, use) 
 }
 
 function rubyMarkup(base, reading) {
-  return `<ruby>${htmlEscape(base)}<rt>${htmlEscape(reading)}</rt></ruby>`;
+  return `<ruby class="mr-gen">${htmlEscape(base)}<rt>${htmlEscape(reading)}</rt></ruby>`;
 }
 
 function numberedPassages(passages) {

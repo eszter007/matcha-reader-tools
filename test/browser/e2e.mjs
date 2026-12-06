@@ -1187,8 +1187,8 @@ async function testRuby(page, base) {
     before = calls.length;
     out = await downloadFromPage(page, () => page.click("#ruby-run"));
     const ja = zipMember(out, "c1.xhtml");
-    check("furigana from the built-in dictionary", ja.includes("<ruby>今日<rt>きょう</rt></ruby>")
-          && ja.includes("<ruby>食<rt>た</rt></ruby>べる") && ja.includes("<ruby>林<rt>はやし</rt></ruby>"), ja);
+    check("furigana from the built-in dictionary", ja.includes(`<ruby class="mr-gen">今日<rt>きょう</rt></ruby>`)
+          && ja.includes(`<ruby class="mr-gen">食<rt>た</rt></ruby>べる`) && ja.includes("<ruby>林<rt>はやし</rt></ruby>"), ja);
     check("Japanese dictionary furigana calls nothing", calls.length === before);
 
     // Japanese with AI.
