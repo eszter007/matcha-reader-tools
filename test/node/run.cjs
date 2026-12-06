@@ -507,6 +507,36 @@ function testMangaFolderedSort() {
         manga.naturalSortPaths(["ch01/001.png", "front/cover.jpg"])[0] === "front/cover.jpg");
 }
 
+function testExplanationBeforeExample() {
+  const node = { tag: "div", content: [
+    { tag: "div", data: { content: "info-gloss", class: "extra-box" }, content: [
+      { tag: "div", data: { content: "info-gloss-label", class: "extra-label" }, content: "Explanation" },
+      { tag: "div", data: { content: "info-gloss-content", class: "extra-content" }, content: "polite greeting" }] },
+    "彼女は挨拶した。"] };
+  const lines = dict.flattenStructuredContent(node).split("\n").map((l) => l.trim()).filter(Boolean);
+  check("explanation ends before example",
+        lines[0] === "→ polite greeting" && lines[1] === "彼女は挨拶した。", JSON.stringify(lines));
+}
+
+function testJitendexLayout() {
+  const node = { tag: "ul", lang: "ja", data: { content: "sense-groups" }, content: [
+    { tag: "li", data: { content: "sense-group" }, content: [
+      { tag: "span", data: { class: "tag", content: "part-of-speech-info" }, content: "noun" },
+      { tag: "ol", content: [{ tag: "li", data: { content: "sense" }, content: [
+        { tag: "ul", data: { content: "glossary" }, content: [
+          { tag: "li", content: "greeting" }, { tag: "li", content: "salute" }] },
+        { tag: "div", data: { content: "example-sentence-a" }, content: "彼女は挨拶した。" }] }] }] }] };
+  const lines = dict.flattenStructuredContent(node).split("\n").map((l) => l.trim()).filter(Boolean);
+  check("jitendex senses keep their layout",
+        JSON.stringify(lines) === JSON.stringify(["[noun]", "• greeting", "• salute", "彼女は挨拶した。"]),
+        JSON.stringify(lines));
+  const attribution = { tag: "div", data: { content: "attribution" }, content: [
+    { tag: "a", href: "https://www.edrdg.org/jmwsgi/entr.py", content: "JMdict" }, " | Tatoeba ",
+    { tag: "a", href: "https://tatoeba.org/en/sentences/show/1", content: "[1]" }] };
+  const source = dict.flattenStructuredContent(attribution).trim();
+  check("jitendex attribution names sources", source === "JMdict | Tatoeba [1]", source);
+}
+
 function testXmlUnescape() {
   console.log("XML entity decoding (shared with convert_manga.py):");
   const u = manga.xmlUnescape;
@@ -1942,6 +1972,8 @@ function testPpocr() {
   testMangaArchiveChapters();
   testXtchDither();
   testXmlUnescape();
+  testExplanationBeforeExample();
+  testJitendexLayout();
   testMangaSourceMetadata();
   testMangaInkCoverage();
   testMangaToc();
