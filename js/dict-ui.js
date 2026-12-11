@@ -414,8 +414,13 @@ async function runDictConversion() {
       const pitch = new Map();
       for (const file of pitchFiles) {
         setProgress(0, 1, `Reading ${file.name}…`);
-        const banks = await readZipBanks(new ZipReader(await readFileBytes(file)), /^term_meta_bank_\d+\.json$/, /*inNameOrder=*/false);
-        logLine(`Pitch accents ${file.name}: ${addPitchDictionary(pitch, banks).toLocaleString()} readings`);
+        const bytes = await readFileBytes(file);
+        const isZip = bytes[0] === 0x50 && bytes[1] === 0x4b;
+        const readings = isZip
+          ? addPitchDictionary(pitch, await readZipBanks(new ZipReader(bytes), /^term_meta_bank_\d+\.json$/, /*inNameOrder=*/false))
+          : addKanjiumPitch(pitch, new TextDecoder("utf-8").decode(bytes));
+        if (readings) logLine(`Pitch accents ${file.name}: ${readings.toLocaleString()} readings`);
+        else logLine(`${file.name} has no pitch readings`, "warn");
       }
       const r = applyPitch(records, pitch);
       records = r.records;

@@ -22,6 +22,7 @@ Produces under test/fixtures/:
     yomitan_markup.zip   Yomitan entries for the text cleanup (HTML, lists, tables, icons, links)
     yomitan_kanji*.zip   Yomitan kanji dictionaries (kanji banks; single-character term banks)
     pitch1/2.zip         Yomitan pitch-accent dictionaries
+    accents.txt          kanjium pitch-accent list
     furigana.json, yomitan_images.zip, korean.zip
                          JmdictFurigana rows, a Yomitan dictionary with pictures, a Korean one
     ref_dict_furigana/, ref_dict_images/, ref_dict_ko/
@@ -987,6 +988,11 @@ def make_pitch_zips():
             z.writestr("index.json", json.dumps({"title": name, "format": 3}))
             z.writestr("term_meta_bank_1.json", json.dumps(rows, ensure_ascii=False))
     print("pitch zips: pitch1.zip, pitch2.zip")
+    # kanjium accents.txt, after the zips: fills 愛; 犬 has no digits; 走る is already set.
+    rows = "\ufeff愛\tあい\t1\n走る\tはしる\t0\n犬\tいぬ\t-\nそれ\t\t(代)0,(名)3\n"
+    with open(os.path.join(FIXTURES, "accents.txt"), "w", encoding="utf-8") as f:
+        f.write(rows)
+    print("pitch list: accents.txt")
 
 
 def make_furigana_json():
@@ -1245,7 +1251,7 @@ def run_dict_references():
                        # merged inputs: source lines, joined title, pitch with a fallback
                        ("ref_dict_ja_merged", ["--input", f("yomitan.zip"), "--input", f("yomitan_markup.zip"),
                                                "--input", f("jmdict.json"), "--pitch", f("pitch1.zip"),
-                                               "--pitch", f("pitch2.zip")]),
+                                               "--pitch", f("pitch2.zip"), "--pitch", f("accents.txt")]),
                        ("ref_dict_kanji", ["--name", "kanji", "--input", f("yomitan_kanji.zip"),
                                            "--input", f("yomitan_kanji_terms.zip")]),
                        ("ref_dict_hanzi", ["--lang", "zh", "--name", "hanzi", "--input", f("yomitan_kanji.zip")]),

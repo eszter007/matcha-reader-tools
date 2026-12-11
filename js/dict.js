@@ -1102,11 +1102,43 @@ function addPitchDictionary(pitch, banks) {
   return readings;
 }
 
+/* Adds kanjium's accents.txt (word, reading, downsteps such as "0,2" or "(副)0,(名)3"; an empty
+ * reading means the word is kana) to pitch, like addPitchDictionary. Returns its readings. */
+function addKanjiumPitch(pitch, text) {
+  const own = new Map();
+  for (const line of text.replace(/^\uFEFF/, "").split("\n")) {
+    const cols = line.replace(/\r$/, "").split("\t");
+    if (cols.length < 3 || !cols[0]) continue;
+    const positions = (cols[2].replace(/\([^)]*\)/g, "").match(/\d+/g) || []).map(Number);
+    if (!positions.length) continue;
+    for (const key of [cols[0] + "\0" + (cols[1] || cols[0]), cols[0] + "\0"]) {
+      if (!own.has(key)) own.set(key, []);
+      const known = own.get(key);
+      for (const p of positions) if (!known.includes(p)) known.push(p);
+    }
+  }
+  let readings = 0;
+  for (const [key, value] of own) {
+    if (!key.endsWith("\0")) readings++;
+    if (!pitch.has(key)) pitch.set(key, value);
+  }
+  return readings;
+}
+
+function toHiragana(text) {
+  return text.replace(/[ァ-ヶ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60));
+}
+
 /* Adds "｟n｠" after each entry's reading line, from the first matching pitch entry: the device
  * draws a line over the high morae. A kana-only headword (no reading line) gets one too.
  * Returns {records, count}. */
 function applyPitch(records, pitch) {
   if (!pitch.size) return { records, count: 0 };
+  const folded = new Map();
+  for (const [key, value] of pitch) {
+    const k = toHiragana(key);
+    if (!folded.has(k)) folded.set(k, value);
+  }
   let count = 0;
   const out = records.map((r) => {
     let text = dictDecoder.decode(r.def);
@@ -1119,7 +1151,11 @@ function applyPitch(records, pitch) {
     }
     const m = /^【([^】]*)】(｛[^｝]*｝)?/.exec(text);
     const reading = m ? m[1] : word;
-    const positions = pitch.get(word + "\0" + reading) || (!m ? pitch.get(word + "\0") : null);
+    let positions = pitch.get(word + "\0" + reading) || (!m ? pitch.get(word + "\0") : null);
+    // Only a word with kanji: kana words in the other script are often different words (です, デス).
+    if (!positions && toHiragana(word) !== toHiragana(reading)) {
+      positions = folded.get(toHiragana(word) + "\0" + toHiragana(reading));
+    }
     if (positions) {
       const mark = "｟" + positions[0] + "｠";
       text = m ? text.slice(0, m[0].length) + mark + text.slice(m[0].length) : "【" + word + "】" + mark + "\n" + text;
@@ -1321,7 +1357,7 @@ if (typeof module !== "undefined") {
     flattenStructuredContent, findRedirectTarget,
     posFlagsFromTags, posFlagsJmdict,
     cleanMarkup, dropHeadwordEcho, shortenRelated, cleanJapaneseVocab, shortDictTitle, labelDictSource,
-    formatKanjiEntry, convertYomitanKanjiRecords, addPitchDictionary, applyPitch, SOURCE_MARKER,
+    formatKanjiEntry, convertYomitanKanjiRecords, addPitchDictionary, addKanjiumPitch, applyPitch, SOURCE_MARKER,
     loadFurigana, furiganaToAnki, collectPictures, thumbnailSize, bmp2bit, dither4, dictWriteStardict,
     withTagLine, setDictPictures,
   };
