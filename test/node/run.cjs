@@ -47,6 +47,25 @@ function check(name, condition, detail) {
   }
 }
 
+function testPitchKanaScript() {
+  console.log("pitch accent: kanjium list, other kana script:");
+  const enc = (t) => new TextEncoder().encode(t);
+  const map = new Map();
+  dict.addKanjiumPitch(map, "\uFEFF犬\tいぬ\t2\n橋\tきょう\t1\n橋\tはし\t2\nかさかさ\t\t(副)1,(形動)0\n雨\tあめ\t-\n");
+  check("kanjium: reading row", JSON.stringify(map.get("犬\0いぬ")) === "[2]");
+  check("kanjium: every reading's downsteps under the bare word", JSON.stringify(map.get("橋\0")) === "[1,2]");
+  check("kanjium: no digits leaves the word to a later file", !map.has("雨\0あめ"));
+  check("kanjium: empty reading means the word is kana", JSON.stringify(map.get("かさかさ\0かさかさ")) === "[1,0]");
+  const pitch = new Map([["塩化ナトリウム\0えんかなとりうむ", [5]], ["デス\0デス", [1]], ["カキ\0カキ", [1]], ["かき\0かき", [0]]]);
+  const recs = [["塩化ナトリウム", "【えんかナトリウム】\nsalt"], ["です", "copula"], ["カキ", "oyster"], ["です", "【です】\ncopula"]]
+    .map(([hw, def]) => ({ hw: enc(hw), def: enc(def) }));
+  const out = dict.applyPitch(recs, pitch).records.map((r) => new TextDecoder().decode(r.def));
+  check("a word with kanji matches a reading in the other kana script", out[0] === "【えんかナトリウム】｟5｠\nsalt", out[0]);
+  check("a kana word in the other script is a different word", out[1] === "copula" && out[3] === "【です】\ncopula", out[1]);
+  check("a kana word in its own script matches", out[2] === "【カキ】｟1｠\noyster", out[2]);
+}
+
+
 function compareFile(name, actual, refPath) {
   const ref = new Uint8Array(fs.readFileSync(refPath));
   if (ref.length !== actual.length) {
@@ -1462,7 +1481,10 @@ async function convertJapaneseFixture(inputs, { slot = "vocab", lang = "ja", pit
   }
   if (pitch.length) {
     const map = new Map();
-    for (const file of pitch) dict.addPitchDictionary(map, (await zipBanks(file, /^term_meta_bank_\d+\.json$/, false)).banks);
+    for (const file of pitch) {
+      if (file.endsWith(".txt")) dict.addKanjiumPitch(map, fs.readFileSync(path.join(FIXTURES, file), "utf-8"));
+      else dict.addPitchDictionary(map, (await zipBanks(file, /^term_meta_bank_\d+\.json$/, false)).banks);
+    }
     records = dict.applyPitch(records, map).records;
   }
   return { records, title: zh.joinDictTitles(titles) };
@@ -1524,7 +1546,7 @@ async function testDictYomitanCleanup() {
   let r = await convertJapaneseFixture(["yomitan_markup.zip"]);
   compareDictDir("markup", path.join(FIXTURES, "ref_dict_yomitan_markup"), "vocab", r.records, r.title);
   r = await convertJapaneseFixture(["yomitan.zip", "yomitan_markup.zip", "jmdict.json"],
-    { pitch: ["pitch1.zip", "pitch2.zip"] });
+    { pitch: ["pitch1.zip", "pitch2.zip", "accents.txt"] });
   compareDictDir("merged + pitch", path.join(FIXTURES, "ref_dict_ja_merged"), "vocab", r.records, r.title);
   r = await convertJapaneseFixture(["yomitan_kanji.zip", "yomitan_kanji_terms.zip"], { slot: "kanji" });
   compareDictDir("kanji", path.join(FIXTURES, "ref_dict_kanji"), "kanji", r.records, r.title);
@@ -1987,6 +2009,7 @@ function testPpocr() {
   await testMangaYolo();
   await testDictYomitan();
   await testDictYomitanCleanup();
+  testPitchKanaScript();
   await testDictFuriganaImagesKorean();
   testDictJmdict();
   await testDictMdx();
