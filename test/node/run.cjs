@@ -65,6 +65,38 @@ function testPitchKanaScript() {
   check("a kana word in its own script matches", out[2] === "【カキ】｟1｠\noyster", out[2]);
 }
 
+function testPartners() {
+  console.log("word partners (cases from test_convert.py):");
+  const enc = (t) => new TextEncoder().encode(t);
+  const dec = (b) => new TextDecoder().decode(b);
+  const rec = (hw, def, priority = 0, posFlags = 0) => ({ hw: enc(hw), def: enc(def), priority, posFlags });
+  const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  let { partners, kanaPartners } = dict.loadPartners(
+    "# head\thead_form\tparticle\ttail\ttail_form\tkind\tcount\tscore\n" +
+    "雨\t雨\tが\t降る\t降る\tnpv\t1266\t11.336\n雨\t雨\tに\t濡れる\t濡れる\tnpv\t125\t8.539\n" +
+    "激しい\t激しい\t\t雨\t雨\tan\t221\t7.659\n雨\t雨\tが\t降る\t降る\tnpv\t9\t1.0\n" +
+    "冷たい\t冷たい\t\t雨\t雨\tan\t44\t6.863\n道\tみち\tを\t因る\tよる\tnpv\t5\t2.0\n");
+  check("top three by score, deduplicated", eq(partners.get("雨"), ["が降る", "に濡れる", "激しい"]));
+  check("tail match: head form + particle", eq(partners.get("降る"), ["雨が"]));
+  check("a kana form of a kanji lemma is kept apart", !partners.has("よる") && eq(kanaPartners.get("よる"), ["みちを"]));
+  ({ partners, kanaPartners } = dict.loadPartners("墨\tすみ\tを\t擦る\tする\tnpv\t9\t7.0\n中心\t中心\tと\t為る\tする\tnpv\t9\t6.1\n"));
+  check("a form shared by two lemmas is skipped", !partners.has("する") && !kanaPartners.has("する") && eq(partners.get("為る"), ["中心と"]));
+  ({ partners, kanaPartners } = dict.loadPartners("話\t話\tを\tアイディア\tアイデア\tnpv\t5\t3.0\n籠\t籠\tに\tうさぎ\tウサギ\tnpv\t5\t2.0\n白い\t白い\t\t兎\tうさぎ\tan\t5\t4.0\n"));
+  const out = dict.applyPartners([rec("うさぎ", "[noun]\n• rabbit", 255), rec("うさぎ", "[noun] [kana]\n• rabbit", 255),
+    rec("アイデア", "[noun] [kana]\n• idea", 255), rec("かい", "[particle]\n• yes?", 255)], partners, kanaPartners)
+    .records.map((r) => dec(r.def).split("\n").pop());
+  check("kana forms only for [kana] entries", eq(out, ["→ Often with: 籠に", "→ Often with: 白い · 籠に", "→ Often with: 話を", "• yes?"]), JSON.stringify(out));
+  const p = new Map([["雨", ["が降る", "激しい"]]]);
+  const one = (def) => dec(dict.applyPartners([rec("雨", def)], p).records[0].def);
+  check("line above the source line", one("【あめ】\n\n• rain\n• rainy day\n\nJMdict | Tatoeba") ===
+    "【あめ】\n\n• rain\n• rainy day\n→ Often with: が降る · 激しい\n\nJMdict | Tatoeba");
+  check("line last without a source line, no blank line", one("【あめ】\nrain\n") === "【あめ】\nrain\n→ Often with: が降る · 激しい");
+  const prio = dict.applyPartners([rec("降る", "【くだる】\nto descend", 227, 0x2), rec("降る", "【ふる】\nto fall", 255, 0x2),
+    rec("がん", "【がん】\nwith a thump", 128, 0x20), rec("がん", "【がん】\ncancer", 255, 0x20 | 0x40)],
+    new Map([["降る", ["雨が"]], ["がん", ["を患う"]]])).records.map((r) => dec(r.def).includes("Often with"));
+  check("only top-priority, non-reading records", eq(prio, [false, true, false, false]), JSON.stringify(prio));
+}
+
 
 function compareFile(name, actual, refPath) {
   const ref = new Uint8Array(fs.readFileSync(refPath));
@@ -1448,7 +1480,7 @@ async function zipBanks(file, re, inNameOrder = true) {
 
 /* The page's pipeline, as dict-ui.js runs it, on Japanese Yomitan and JMdict fixtures. */
 async function convertJapaneseFixture(inputs, { slot = "vocab", lang = "ja", pitch = [], furigana = null,
-                                               pictures = null } = {}) {
+                                               pictures = null, partners = null } = {}) {
   let records = [];
   const titles = [];
   for (const input of inputs) {
@@ -1478,6 +1510,10 @@ async function convertJapaneseFixture(inputs, { slot = "vocab", lang = "ja", pit
     if (title && inputs.length > 1) part = dict.labelDictSource(part, title);
     records = records.concat(part);
     if (title) titles.push(title);
+  }
+  if (partners) {
+    const p = dict.loadPartners(fs.readFileSync(path.join(FIXTURES, partners), "utf-8"));
+    records = dict.applyPartners(records, p.partners, p.kanaPartners).records;
   }
   if (pitch.length) {
     const map = new Map();
@@ -1548,6 +1584,12 @@ async function testDictYomitanCleanup() {
   r = await convertJapaneseFixture(["yomitan.zip", "yomitan_markup.zip", "jmdict.json"],
     { pitch: ["pitch1.zip", "pitch2.zip", "accents.txt"] });
   compareDictDir("merged + pitch", path.join(FIXTURES, "ref_dict_ja_merged"), "vocab", r.records, r.title);
+  if (fs.existsSync(path.join(FIXTURES, "ref_dict_partners"))) {
+    r = await convertJapaneseFixture(["yomitan.zip", "jmdict.json"], { partners: "partners.tsv", pitch: ["pitch1.zip"] });
+    compareDictDir("partners + pitch", path.join(FIXTURES, "ref_dict_partners"), "vocab", r.records, r.title);
+  } else {
+    console.log("  skip partners (no ref_dict_partners: run test/gen_references.py)");
+  }
   r = await convertJapaneseFixture(["yomitan_kanji.zip", "yomitan_kanji_terms.zip"], { slot: "kanji" });
   compareDictDir("kanji", path.join(FIXTURES, "ref_dict_kanji"), "kanji", r.records, r.title);
   r = await convertJapaneseFixture(["yomitan_kanji.zip"], { slot: "hanzi", lang: "zh" });
@@ -2010,6 +2052,7 @@ function testPpocr() {
   await testDictYomitan();
   await testDictYomitanCleanup();
   testPitchKanaScript();
+  testPartners();
   await testDictFuriganaImagesKorean();
   testDictJmdict();
   await testDictMdx();

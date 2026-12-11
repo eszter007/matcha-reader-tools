@@ -23,6 +23,7 @@ Produces under test/fixtures/:
     yomitan_kanji*.zip   Yomitan kanji dictionaries (kanji banks; single-character term banks)
     pitch1/2.zip         Yomitan pitch-accent dictionaries
     accents.txt          kanjium pitch-accent list
+    partners.tsv         word-partner list
     furigana.json, yomitan_images.zip, korean.zip
                          JmdictFurigana rows, a Yomitan dictionary with pictures, a Korean one
     ref_dict_furigana/, ref_dict_images/, ref_dict_ko/
@@ -995,6 +996,26 @@ def make_pitch_zips():
     print("pitch list: accents.txt")
 
 
+def make_partners_tsv():
+    """Word partners for words in yomitan.zip and jmdict.json: lemma and form matches, a kana form
+    of a kanji lemma (kept apart), a form shared by two lemmas (skipped), a duplicate phrase."""
+    rows = ("# head\thead_form\tparticle\ttail\ttail_form\tkind\tcount\tscore\n"
+            "猫\t猫\tが\t走る\t走る\tnpv\t50\t6.5\n"
+            "猫\t猫\tを\t飼う\t飼う\tnpv\t90\t9.0\n"
+            "猫\t猫\tが\t走る\t走る\tnpv\t3\t1.0\n"
+            "白い\t白い\t\t猫\t猫\tan\t20\t4.0\n"
+            "黒い\t黒い\t\t猫\t猫\tan\t10\t3.0\n"
+            "肉\t肉\tを\t食べる\tたべる\tnpv\t30\t5.0\n"
+            "犬\tいぬ\tが\t吠える\t吠える\tnpv\t40\t7.0\n"
+            "山\t山\tに\t登る\t登る\tnpv\t60\t8.0\n"
+            "墨\tすみ\tを\t擦る\tする\tnpv\t9\t7.0\n"
+            "中心\t中心\tと\t為る\tする\tnpv\t9\t6.1\n"
+            "bad\trow\n")
+    with open(os.path.join(FIXTURES, "partners.tsv"), "w", encoding="utf-8") as f:
+        f.write(rows)
+    print("word partners: partners.tsv")
+
+
 def make_furigana_json():
     """JmdictFurigana entries for words in jmdict.json and yomitan.zip."""
     rows = [
@@ -1252,6 +1273,9 @@ def run_dict_references():
                        ("ref_dict_ja_merged", ["--input", f("yomitan.zip"), "--input", f("yomitan_markup.zip"),
                                                "--input", f("jmdict.json"), "--pitch", f("pitch1.zip"),
                                                "--pitch", f("pitch2.zip"), "--pitch", f("accents.txt")]),
+                       # word partners on merged Japanese input, with pitch after them
+                       ("ref_dict_partners", ["--input", f("yomitan.zip"), "--input", f("jmdict.json"),
+                                              "--partners", f("partners.tsv"), "--pitch", f("pitch1.zip")]),
                        ("ref_dict_kanji", ["--name", "kanji", "--input", f("yomitan_kanji.zip"),
                                            "--input", f("yomitan_kanji_terms.zip")]),
                        ("ref_dict_hanzi", ["--lang", "zh", "--name", "hanzi", "--input", f("yomitan_kanji.zip")]),
@@ -1610,6 +1634,7 @@ if __name__ == "__main__":
     make_yomitan_markup_zip()
     make_yomitan_kanji_zips()
     make_pitch_zips()
+    make_partners_tsv()
     make_furigana_json()
     make_yomitan_images_zip()
     make_korean_zip()
