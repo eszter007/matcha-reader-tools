@@ -79,6 +79,11 @@
       <label for="dict-pitch">Pitch accent dictionary <span class="hint">: a Yomitan pitch .zip such as NHK 2016, or kanjium's <a href="https://raw.githubusercontent.com/mifunetoshiro/kanjium/master/data/source_files/raw/accents.txt">accents.txt</a> (CC BY-SA 4.0). The lookup panel draws a line over the high syllables of each reading. Choose two files to use the second as a fallback.</span></label>
       <input type="file" id="dict-pitch" multiple accept=".zip,.txt">
     </details>
+    <details id="dict-partners-options">
+      <summary>Word partners (optional)</summary>
+      <label for="dict-partners">Word-partner file <span class="hint">: a tab-separated list built from Japanese Wikipedia (CC BY-SA 4.0; keep that attribution when you share the dictionary). The entry for a word's main reading ends with up to three words most often used with it, such as "→ Often with: が降る · に濡れる · 激しい" for 雨. Meant for Jitendex.</span></label>
+      <input type="file" id="dict-partners" accept=".tsv,.txt">
+    </details>
     <details id="dict-furigana-options">
       <summary>Furigana on the reading line (optional)</summary>
       <label for="dict-furigana">JmdictFurigana file <span class="hint">: <a href="https://github.com/Doublevil/JmdictFurigana/releases" target="_blank" rel="noopener">JmdictFurigana.json</a> or its .zip. The lookup panel shows each kanji's own reading above it.</span></label>

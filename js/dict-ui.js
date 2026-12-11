@@ -409,6 +409,21 @@ async function runDictConversion() {
       }
     }
 
+    const partnersFile = chinese ? null : optionalFile("dict-partners");
+    if (partnersFile && outName !== "vocab") {
+      logLine("Word partners are added only when writing the vocab slot; skipped.", "warn");
+    } else if (partnersFile) {
+      if (files.some((f) => !f.name.toLowerCase().endsWith(".zip"))) {
+        logLine("Word partners are meant for Jitendex: with other input, every equally common reading of a kanji word gets the line, and words usually written in kana get none.", "warn");
+      }
+      setProgress(0, 1, `Reading ${partnersFile.name}…`);
+      const { partners, kanaPartners } = loadPartners(await readFileText(partnersFile));
+      logLine(`Word partners ${partnersFile.name}: ${partners.size.toLocaleString()} words, ${kanaPartners.size.toLocaleString()} more if usually kana`);
+      const r = applyPartners(records, partners, kanaPartners);
+      records = r.records;
+      logLine(`Word partners added to ${r.count.toLocaleString()} entries`);
+    }
+
     const pitchFiles = chinese ? [] : [...($("dict-pitch") ? $("dict-pitch").files : [])];
     if (pitchFiles.length) {
       const pitch = new Map();
@@ -504,6 +519,7 @@ function updateDictLanguageUi() {
   $("dict-slot-card").hidden = !own || lang === "ko";
   $("dict-mdict-reg").hidden = lang !== "ja";
   $("dict-pitch-options").hidden = lang !== "ja";
+  $("dict-partners-options").hidden = lang !== "ja";
   $("dict-furigana-options").hidden = lang !== "ja";
   // One entry per character: the device calls the slot kanji in Japanese, hanzi in Chinese.
   const charSlot = $("dict-name").querySelector("[data-char-slot]");

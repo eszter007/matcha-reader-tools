@@ -1166,6 +1166,86 @@ function applyPitch(records, pitch) {
   return { records: out, count };
 }
 
+/* ── Word partners (Kehai's partners-wikipedia.tsv) ───────────── */
+
+const KANA_ONLY_RE = /^[぀-ヿ]+$/;
+
+/* The partner TSV (head, head_form, particle, tail, tail_form, kind, count, score) to
+ * {partners, kanaPartners}: Maps of word -> up to `limit` partner phrases, best score first.
+ * A word matches by lemma or by written form; as the head it gets "particle + tail form"
+ * (雨 → が降る), as the tail "head form + particle". A kana form of a lemma not written in kana
+ * (ウサギ of 兎, but also かい of 甲斐) goes only into kanaPartners, for entries the dictionary
+ * marks as usually written in kana. */
+function loadPartners(text, limit = 3) {
+  const rows = [];
+  const lemmasOf = new Map();
+  const addLemma = (form, lemma) => {
+    if (!lemmasOf.has(form)) lemmasOf.set(form, new Set());
+    lemmasOf.get(form).add(lemma);
+  };
+  for (const line of text.replace(/^﻿/, "").split("\n")) {
+    const cols = line.replace(/\r$/, "").split("\t");
+    if (line.startsWith("#") || cols.length < 8) continue;
+    const score = Number(cols[7]);
+    if (!cols[7].trim() || Number.isNaN(score)) continue;
+    rows.push([score, ...cols.slice(0, 5)]);
+    addLemma(cols[1], cols[0]);
+    addLemma(cols[4], cols[3]);
+  }
+  // A form shared by several lemmas (する: 擦る, 為る) would merge their partners, so it is skipped.
+  const found = new Map();
+  const foundKana = new Map();
+  const add = (map, word, entry) => {
+    if (!map.has(word)) map.set(word, []);
+    map.get(word).push(entry);
+  };
+  for (const [score, head, headForm, particle, tail, tailForm] of rows) {
+    for (const [lemma, form, phrase] of [[head, headForm, particle + tailForm], [tail, tailForm, headForm + particle]]) {
+      if (lemma) add(found, lemma, [score, phrase]);
+      if (!form || form === lemma || lemmasOf.get(form).size > 1) continue;
+      const kanaOfKanji = KANA_ONLY_RE.test(form) && !KANA_ONLY_RE.test(lemma);
+      add(kanaOfKanji ? foundKana : found, form, [score, phrase]);
+    }
+  }
+  const best = (scored) => [...new Set([...scored].sort((a, b) => b[0] - a[0]).map((e) => e[1]))].slice(0, limit);
+  const partners = new Map();
+  for (const [word, scored] of found) partners.set(word, best(scored));
+  const kanaPartners = new Map();
+  for (const [word, scored] of foundKana) kanaPartners.set(word, best(scored.concat(found.get(word) || [])));
+  return { partners, kanaPartners };
+}
+
+/* Adds "→ Often with: A · B · C" at the end of each entry's body, above a trailing source line
+ * (JMdict | Tatoeba), which the device drops. Kana reading records are left alone, and so is any
+ * record below its headword's top priority: 降る's くだる sense must not show ふる's partners.
+ * kanaPartners apply only to an entry with Jitendex's [kana] tag. Returns {records, count}. */
+function applyPartners(records, partners, kanaPartners = new Map()) {
+  const top = new Map();
+  const words = records.map((r) => dictDecoder.decode(r.hw));
+  records.forEach((r, i) => top.set(words[i], Math.max(r.priority, top.get(words[i]) ?? r.priority)));
+  let count = 0;
+  const out = records.map((r, i) => {
+    const word = words[i];
+    if ((r.posFlags & POS_READING) || r.priority < top.get(word)) return r;
+    let text = dictDecoder.decode(r.def);
+    const texts = (text.includes("[kana]") ? kanaPartners.get(word) : null) || partners.get(word);
+    if (!texts || !texts.length) return r;
+    const line = "→ Often with: " + texts.join(" · ");
+    const cut = text.lastIndexOf("\n");
+    const body = cut < 0 ? "" : text.slice(0, cut);
+    const last = text.slice(cut + 1);
+    if (body && ["JMdict", "JMnedict", "Tatoeba"].some((name) => last.includes(name))) {
+      const kept = body.replace(/\n+$/, "");
+      text = kept + "\n" + line + body.slice(kept.length) + "\n" + last;
+    } else {
+      text = text.replace(/\n+$/, "") + "\n" + line;
+    }
+    count++;
+    return { ...r, def: utf8Bytes(text) };
+  });
+  return { records: out, count };
+}
+
 /* ── Furigana (JmdictFurigana) ─────────────────────────────────── */
 
 /* Anki furigana syntax (木[こ]漏[も]れ 日[び]) for JmdictFurigana segments; "" to skip. */
@@ -1357,7 +1437,7 @@ if (typeof module !== "undefined") {
     flattenStructuredContent, findRedirectTarget,
     posFlagsFromTags, posFlagsJmdict,
     cleanMarkup, dropHeadwordEcho, shortenRelated, cleanJapaneseVocab, shortDictTitle, labelDictSource,
-    formatKanjiEntry, convertYomitanKanjiRecords, addPitchDictionary, addKanjiumPitch, applyPitch, SOURCE_MARKER,
+    formatKanjiEntry, convertYomitanKanjiRecords, addPitchDictionary, addKanjiumPitch, applyPitch, loadPartners, applyPartners, SOURCE_MARKER,
     loadFurigana, furiganaToAnki, collectPictures, thumbnailSize, bmp2bit, dither4, dictWriteStardict,
     withTagLine, setDictPictures,
   };
