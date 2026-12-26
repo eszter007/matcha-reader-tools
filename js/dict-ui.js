@@ -283,7 +283,8 @@ async function readChineseOptions(settings) {
     tradsOf: new Map(),  // simplified form -> its traditional forms, over every input
     seen: new Map(),     // CC-CEDICT entries already converted -> has a Cantonese reading
     bilingualHeadwords: new Set(),  // what CC-CEDICT left in the vocabulary; see keepNamesTogether
-    examplesScript: settings.examplesScript,
+    // The script pick only applies with an examples file; it also puts that script first.
+    examplesScript: settings.examplesFile ? settings.examplesScript : "any",
     frequency: null,
     frequencyKind: settings.frequencyKind,
     title: settings.title,
