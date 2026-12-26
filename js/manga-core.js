@@ -567,7 +567,8 @@ function isFullPagePanel(box, pageW, pageH, threshold = 0.95) {
 /* Screen size per device the firmware supports, in portrait. One key per device so the page can
  * name it and restore the exact pick; several devices share a size. */
 const MANGA_DEVICE_TARGETS = {
-  x4: [480, 800],         // Xteink X4 / X4C
+  x4: [480, 800],         // Xteink X4
+  x4c: [480, 800],        // Xteink X4C
   x4pro: [480, 800],      // Xteink X4 Pro
   sticky: [480, 800],
   papermono: [480, 800],
