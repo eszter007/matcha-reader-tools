@@ -1141,6 +1141,31 @@ async function testRuby(page, base) {
           zipMember(out, "c1.xhtml") === zipMember(path.join(FIXTURES, "ref_pinyin", "book-pinyin.epub"), "c1.xhtml"));
     check("the dictionary method calls nothing", calls.length === 0, `${calls.length} request(s)`);
 
+    // Several books at once: one zip, one entry per book, a broken book reported and skipped.
+    const broken = path.join(OUT, "broken.epub");
+    fs.writeFileSync(broken, "not a zip");
+    await page.goto(`${base}/ruby.html`);
+    await page.selectOption("#ruby-lang", "zh");
+    await page.check('input[name="ruby-method"][value="dict"]');
+    await page.setInputFiles("#ruby-epub", [zh("book.epub"), broken, zh("ai_zh.epub")]);
+    await page.setInputFiles("#ruby-cedict", zh("cedict.u8"));
+    await page.setInputFiles("#ruby-frequency", zh("freq.txt"));
+    await page.click("#ruby-zh-fields summary");
+    await page.fill("#ruby-skip-top", "2");
+    await page.uncheck("#ruby-zhuyin");
+    out = await downloadFromPage(page, () => page.click("#ruby-run"));
+    const names = execFileSync("python3", ["-c", "import sys, zipfile; print('\\n'.join(zipfile.ZipFile(sys.argv[1]).namelist()))", out])
+      .toString("utf-8").trim().split("\n");
+    check("several books come back as one zip", path.basename(out) === "books-pinyin.zip"
+          && names.join(",") === "book-pinyin.epub,ai_zh-pinyin.epub", names.join(","));
+    const inner = path.join(OUT, "batch-book-pinyin.epub");
+    fs.writeFileSync(inner, execFileSync("python3", ["-c", "import sys, zipfile; sys.stdout.buffer.write(zipfile.ZipFile(sys.argv[1]).read(sys.argv[2]))", out, "book-pinyin.epub"]));
+    check("a book in the batch matches the single-book output",
+          zipMember(inner, "c1.xhtml") === zipMember(path.join(FIXTURES, "ref_pinyin", "book-pinyin.epub"), "c1.xhtml"));
+    const log = await page.textContent("#log");
+    check("the broken book is reported and the rest still done",
+          log.includes("Error in broken.epub") && log.includes("Done — 2 of 3 books annotated; failed: broken.epub"));
+
     // Chinese with AI.
     await page.goto(`${base}/ruby.html`);
     await page.selectOption("#ruby-lang", "zh");
