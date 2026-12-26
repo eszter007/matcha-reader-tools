@@ -846,7 +846,7 @@ async function buildMangaPdf({ title, author, epubPages }) {
  *
  * Both depths are dithered (Floyd-Steinberg) rather than rounded per pixel: a plain threshold
  * turns screentone into flat black, and plain rounding to XTH's four grays into blotches. XTH additionally needs a height that is a multiple of 8, which
- * every device target already satisfies (800 and 792 both divide by 8). */
+ * every device target already satisfies (768, 792, 800, 960 and 1216 all divide by 8). */
 function encodeXtcVariants(src, wantXtc, wantXtch, target, rotateLandscape = true, gamma = 1, style = "floyd") {
   const [w, h] = target;
   const page = makeCanvas(w, h);
@@ -3500,7 +3500,7 @@ if (typeof document !== "undefined" && document.getElementById("manga-run")) {
   wireTextEditor();
   // Screen cards: one per screen size. Any device with that size converts the same, so a card
   // stores the first device key for its size; Other leaves the choice to its pills.
-  const screenKey = { "480x800": "x4", "528x792": "x3", "552x768": "eego", "684x1216": "metalio4plus" };
+  const screenKey = { "480x800": "x4", "528x792": "x3", "552x768": "eego", "540x960": "m5paper", "684x1216": "metalio4plus" };
   const syncScreenCards = () => {
     const v = $("manga-res").value;
     const t = MANGA_DEVICE_TARGETS[v];
