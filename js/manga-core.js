@@ -577,7 +577,7 @@ const MANGA_DEVICE_TARGETS = {
   x3: [528, 792],         // Xteink X3
   eego: [552, 768],       // EEGO Reader A4
   m5paper: [540, 960],    // M5Paper v1.1
-  t5s3: [540, 960],       // LilyGo T5 S3
+  lilygo: [540, 960],     // LilyGo T5 S3
   papers3: [540, 960],    // M5Stack PaperS3
   metalio4plus: [684, 1216],  // Metalio E-Ink 4 Plus
 };
