@@ -1461,6 +1461,15 @@ async function convertMangaBook(files, s, bookField) {
     logLine("Collecting pages…");
     collected = await collectPagesFromInput(files);
     let pages = collected.pages;
+    const pageOrder = bookField("manga-page-order");
+    if (pageOrder.trim()) {
+      pages = applyPageOrder(pages, pageOrder);
+      if (collected.tocEntries.length) {
+        logLine("The book's own chapters no longer match the new page order, so they are dropped.", "warn");
+        collected.tocEntries = [];
+      }
+      logLine(`Using the page order list: ${pages.length} pages`);
+    }
     // A Mokuro volume brings its own text, so Gemini is never called for it.
     const bookNoOcr = noOcr || !!collected.mokuro;
     if (collected.mokuro && isWebtoon) {
@@ -1981,9 +1990,9 @@ async function runMangaConversion() {
   // In a batch, the fields that describe one book do not apply: each book takes its own.
   const bookField = (id) => (batch ? "" : $(id).value);
   if (batch) {
-    const ignored = ["manga-title", "manga-series-index", "manga-cover", "manga-toc"].filter((id) => $(id).value.trim());
+    const ignored = ["manga-title", "manga-series-index", "manga-cover", "manga-toc", "manga-page-order"].filter((id) => $(id).value.trim());
     if (ignored.length) {
-      logLine("Converting several books: the title, volume, cover page and chapter list fields are ignored; " +
+      logLine("Converting several books: the title, volume, cover page, chapter list and page order fields are ignored; " +
         "each book takes its own from its file.", "warn");
     }
   }
@@ -2201,6 +2210,16 @@ function renderPanelGrid() {
     " Click a page to fix its panels.";
 }
 
+/* The Page order field applied to collected pages; unchanged when it is empty. */
+function applyPageOrder(pages, text) {
+  if (!text.trim()) return pages;
+  const ordered = orderPagesByList(pages, text);
+  for (const name of ordered.unknown) logLine(`Page order: ${name} is not in the book; skipped.`, "warn");
+  if (ordered.dropped) logLine(`Page order: ${ordered.dropped} page(s) not listed are left out.`, "warn");
+  if (!ordered.pages.length) throw new Error("None of the names in Page order match a page in the book.");
+  return ordered.pages;
+}
+
 /* Runs a page check: collects the chosen book's pages as the conversion would, then hands each prepared page to
  * c.addPage. A new file chosen mid-run makes the run stale, and it stops at its next await. */
 async function runCheck(state, c) {
@@ -2220,7 +2239,7 @@ async function runCheck(state, c) {
     const collected = await collectPagesFromInput(splitIntoBooks(files)[0]);
     state.release = collected.cleanup || null;
     if (stale()) return;
-    let pages = collected.pages;
+    let pages = applyPageOrder(collected.pages, $("manga-page-order").value);
     // The same pages the conversion will see, so a fix lands on the page it was made on.
     if (opts.splitSpreads && !(c.keepMokuroSpreads && collected.mokuro)) pages = (await splitSpreadPages(pages, opts.rtl)).pages;
     if (stale()) return;

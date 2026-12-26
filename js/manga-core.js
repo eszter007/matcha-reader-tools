@@ -35,6 +35,28 @@ function baseName(path) {
   return i < 0 ? path : path.substring(i + 1);
 }
 
+/* Pages in the order of a typed list of file names, one per line (convert_manga.py
+ * --page-order-file). A line matches a page path, or the end of exactly one ("ch01/001.jpg",
+ * "cover.jpg"). Unlisted pages are dropped. Returns {pages, unknown, dropped}. */
+function orderPagesByList(pages, text) {
+  const names = String(text).split(/\r?\n/).map((l) => l.trim().replace(/\\/g, "/")).filter(Boolean);
+  const find = (key) => {
+    const exact = pages.find((pg) => pg.name === key);
+    if (exact) return exact;
+    const ends = pages.filter((pg) => pg.name.endsWith("/" + key));
+    return ends.length === 1 ? ends[0] : null;
+  };
+  const ordered = [];
+  const used = new Set();
+  const unknown = [];
+  for (const key of names) {
+    const pg = find(key);
+    if (!pg) unknown.push(key);
+    else if (!used.has(pg)) { ordered.push(pg); used.add(pg); }
+  }
+  return { pages: ordered, unknown, dropped: pages.length - used.size };
+}
+
 /* ── Page ordering (matches FsHelpers::sortFileList on the device) ── */
 
 /* Natural sort key: list of [group, len, str] triples. Cover and copyright
@@ -2039,7 +2061,7 @@ if (typeof module !== "undefined") {
     floydSteinbergMono, floydSteinbergLevels, ditherMono, ditherLevels, DITHER_STYLES, validDitherStyle, stretchPaperAndInk, unsharpMask, encodeBmp1bit, encodeMonoBmpFromRGBA,
     DITHER_GAMMAS, validDitherGamma, applyGrayGamma, metaFromFileName, partStarts,
     CONTRAST_GAMMAS, toneCurve, applyToneCurve, sharpenRGBA,
-    MANGA_DEVICE_TARGETS, fitToDeviceSize,
+    MANGA_DEVICE_TARGETS, fitToDeviceSize, orderPagesByList,
     yOverlapFrac, xOverlapFrac, unionBox, sortPanelsReadingOrder, sortPanelsGraph, gutterGroups,
     GUTTER_CUT_TOL_FRAC, GUTTER_CUT_PANEL_FRAC, yonkomaReadingOrder, orderPanels,
     YONKOMA_EDGE_TOL_FRAC, YONKOMA_MIN_STRIP_PANELS, YONKOMA_MIN_STRIPS, YONKOMA_MAX_STRIP_WIDTH_FRAC,

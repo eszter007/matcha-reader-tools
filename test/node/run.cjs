@@ -1642,6 +1642,17 @@ function testDictJmdict() {
 
 /* ── Zip writer round-trip via our own reader ─────────────────── */
 
+function testPageOrderList() {
+  console.log("manga page order list (convert_manga.py --page-order-file):");
+  const pg = (name) => ({ name });
+  const pages = ["book/ch01/001.jpg", "book/ch02/001.jpg", "book/cover.jpg", "book/ch01/002.jpg"].map(pg);
+  const r = manga.orderPagesByList(pages, "cover.jpg\nch02/001.jpg\n\n  ch01/002.jpg \nmissing.jpg\n001.jpg\ncover.jpg");
+  check("listed pages in list order", r.pages.map((p) => p.name).join() === "book/cover.jpg,book/ch02/001.jpg,book/ch01/002.jpg");
+  check("ambiguous or missing names reported", r.unknown.join() === "missing.jpg,001.jpg");
+  check("unlisted pages counted as dropped", r.dropped === 1);
+  check("Windows separators accepted", manga.orderPagesByList(pages, "ch01\\001.jpg").pages[0] === pages[0]);
+}
+
 function testMangaFit() {
   console.log("manga device downscaling (vs convert_manga.py fit_to_device):");
   const X4 = manga.MANGA_DEVICE_TARGETS.x4, X3 = manga.MANGA_DEVICE_TARGETS.x3;
@@ -2044,6 +2055,7 @@ function testPpocr() {
   testMangaInkCoverage();
   testMangaToc();
   testMangaMono();
+  testPageOrderList();
   testMangaFit();
   await testMangaEpub();
   testMangaCoverGate();
