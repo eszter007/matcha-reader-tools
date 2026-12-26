@@ -1658,6 +1658,8 @@ function testMangaFit() {
   check("no upscale (smaller)", eq(manga.fitToDeviceSize(400, 800, X4), 400, 800, false));
   // X3 box.
   check("portrait → X3", eq(manga.fitToDeviceSize(1056, 1584, X3), 528, 792, true));
+  check("portrait → M5Paper", eq(manga.fitToDeviceSize(1080, 1920, manga.MANGA_DEVICE_TARGETS.m5paper), 540, 960, true));
+  check("every device height divides by 8 (XTCH)", Object.values(manga.MANGA_DEVICE_TARGETS).every(([, h]) => h % 8 === 0));
   // Output never exceeds the target box on either axis.
   const r = manga.fitToDeviceSize(1500, 1000, X4);
   check("X4 result within rotated box", r.w <= 800 && r.h <= 480 && r.resized);
