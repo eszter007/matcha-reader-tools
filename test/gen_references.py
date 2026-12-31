@@ -1613,6 +1613,23 @@ def run_zh_references():
     print(f"ruby AI reference: {out}")
 
 
+def run_anki_references():
+    """Test packages built with the Anki library, and the add-on's deck files of the same cards."""
+    server = os.environ.get("MATCHA_ANKI_SERVER", "")
+    try:
+        import anki  # noqa: F401
+    except ImportError as e:
+        print(f"anki reference: SKIPPED ({e}; pip install anki)")
+        return
+    if not server:
+        print("anki reference: SKIPPED (MATCHA_ANKI_SERVER names no matcha-anki-server checkout)")
+        return
+    decks = os.path.join(FIXTURES, "anki")
+    shutil.rmtree(decks, ignore_errors=True)
+    subprocess.run([sys.executable, os.path.join(os.path.dirname(__file__), "anki", "make_decks.py"), decks, server],
+                   check=True)
+
+
 if __name__ == "__main__":
     os.makedirs(FIXTURES, exist_ok=True)
     make_manga_pages()
@@ -1645,4 +1662,5 @@ if __name__ == "__main__":
     run_zh_references()
     if make_mdx_fixtures():
         run_mdx_reference()
+    run_anki_references()
     print("done")

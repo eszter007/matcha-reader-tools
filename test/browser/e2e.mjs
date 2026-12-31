@@ -1231,6 +1231,55 @@ async function testRuby(page, base) {
   }
 }
 
+/* A deck file's sections: kind -> [Buffer]. */
+function deckSections(file) {
+  const bytes = fs.readFileSync(file), out = {};
+  for (let at = 4; at < bytes.length;) {
+    const end = at + 5 + bytes.readUInt32LE(at + 1);
+    (out[bytes[at]] ||= []).push(bytes.subarray(at + 5, end));
+    at = end;
+  }
+  return out;
+}
+
+async function testAnki(page, base) {
+  console.log("anki.html");
+  const fixtures = path.join(FIXTURES, "anki");
+  if (!fs.existsSync(path.join(fixtures, "test.apkg"))) {
+    console.log("  skip: run test/gen_references.py with the anki package and MATCHA_ANKI_SERVER");
+    return;
+  }
+  await page.goto(`${base}/anki.html`);
+  await page.setInputFiles("#anki-file", path.join(fixtures, "test.apkg"));
+  await page.waitForSelector("#anki-pick:not([hidden])");
+  check("subdeck covered by its parent", await page.locator(".anki-deck:disabled").count() === 1);
+  const zip = await downloadFromPage(page, () => page.click("#anki-run"));
+  check("several decks come as a zip", path.basename(zip) === "anki-decks.zip", path.basename(zip));
+  await page.uncheck(".anki-deck >> nth=0");
+  const one = await downloadFromPage(page, () => page.click("#anki-run"));
+  check("one deck comes as its file", path.basename(one) === "Vocab.deck", path.basename(one));
+  await page.setInputFiles("#anki-file", path.join(fixtures, "stems.json"));
+  await page.waitForSelector("#log .error");
+  check("another file is refused", await page.locator("#anki-pick").isHidden());
+  const dir = path.join(OUT, "anki");
+  unzipTo(zip, dir);
+  for (const deck of ["Vocab", "Grammar"]) {
+    const made = deckSections(path.join(dir, `${deck}.deck`));
+    const ref = deckSections(path.join(fixtures, `${deck}.deck`));
+    check(`${deck}: same cards and progress as the add-on`, made[3][0].equals(ref[3][0]) && made[4][0].equals(ref[4][0]));
+    const pictures = (s) => new Map((s[6] || []).map((b) => [b.subarray(2, 2 + b.readUInt16LE(0)).toString(),
+                                                             b.subarray(2 + b.readUInt16LE(0))]));
+    const mine = pictures(made), theirs = pictures(ref);
+    check(`${deck}: same pictures`, [...mine.keys()].sort().join() === [...theirs.keys()].sort().join(), [...mine.keys()].join());
+    for (const [name, bits] of theirs) {
+      const got = mine.get(name) || Buffer.alloc(0);
+      let differ = 0;
+      for (let i = 0; i < bits.length; i++) for (let x = (got[i] ?? 255) ^ bits[i]; x; x &= x - 1) differ++;
+      check(`${deck}: picture ${name}`, got.length === bits.length && differ <= bits.length * 8 * 0.02, `${differ} dots differ`);
+    }
+  }
+}
+
 (async () => {
   fs.rmSync(OUT, { recursive: true, force: true });
   fs.mkdirSync(OUT, { recursive: true });
@@ -1269,6 +1318,7 @@ async function testRuby(page, base) {
     await testDictChinese(page, base);
     await testRuby(page, base);
     await testFonts(page, base);
+    await testAnki(page, base);
   } finally {
     await browser.close();
     server.close();

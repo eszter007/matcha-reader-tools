@@ -52,6 +52,7 @@ the references were rebuilt from `develop`.
 
 ```sh
 node test/node/run.cjs        # pure functions vs the Python tools
+node test/node/anki.cjs       # anki-core.js vs the add-on in matcha-anki-server (MATCHA_ANKI_SERVER)
 node test/browser/e2e.mjs     # the real pages, driven in Chromium
 ```
 

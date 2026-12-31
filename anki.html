@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Anki Converter — Matcha Reader Tools</title>
+<link rel="stylesheet" href="css/style.css">
+<link rel="icon" type="image/svg+xml" href="images/matcha-icon.svg" media="(prefers-color-scheme: light)">
+<link rel="icon" type="image/svg+xml" href="images/matcha-icon-dark.svg" media="(prefers-color-scheme: dark)">
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="brand">
+  <div class="brand-inner">
+    <h1><a class="brand-link" href="./"><picture><source srcset="images/matcha-icon-dark.svg" media="(prefers-color-scheme: dark)"><img class="brand-logo" src="images/matcha-icon.svg" alt="" width="28" height="28"></picture>Matcha <span class="brand-reader">Reader</span>&nbsp;Tools</a></h1>
+    <nav class="nav-links desktop-nav" aria-label="Tools">
+      <a href="manga.html">Manga</a>
+      <a href="dictionary.html">Dictionary</a>
+      <a href="fonts.html">Fonts</a>
+      <a href="ruby.html">Furigana &amp; Pinyin</a>
+      <a href="anki.html" aria-current="page">Anki</a>
+    </nav>
+  </div>
+  <details class="mobile-nav">
+    <summary aria-label="Navigation menu"><svg class="icon menu-open" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg class="icon menu-close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></svg></summary>
+    <nav class="nav-links mobile-links" aria-label="Tools">
+      <a href="manga.html">Manga</a>
+      <a href="dictionary.html">Dictionary</a>
+      <a href="fonts.html">Fonts</a>
+      <a href="ruby.html">Furigana &amp; Pinyin</a>
+      <a href="anki.html" aria-current="page">Anki</a>
+    </nav>
+  </details>
+</header>
+<main id="main" tabindex="-1">
+  <div class="anki-hero">
+    <div>
+  <h2 class="with-icon"><svg class="title-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2z"/><path d="M7 3h10a4 4 0 0 1 4 4v10"/><path d="M7 10h6"/><path d="M7 14h4"/></svg>Anki Converter</h2>
+      <p class="lede">Study Anki decks on your reader. Open a deck here, copy it to the SD card, and review it
+      in <strong>Flashcards</strong>. You do not need Anki, an account or Wi-Fi.</p>
+      <ul class="anki-points">
+        <li>Cards keep their own design, with pictures and furigana</li>
+        <li>The reader plans your reviews for you</li>
+        <li>Your deck stays in this browser</li>
+      </ul>
+    </div>
+    <div class="anki-shots" role="img" aria-label="Three flashcards on the reader: a Japanese word with a picture, a diagram of a cell, and a Chinese character">
+      <img src="images/anki-diagram.png" alt="" width="480" height="800">
+      <img src="images/anki-picture.png" alt="" width="480" height="800">
+      <img src="images/anki-hanzi.png" alt="" width="480" height="800">
+    </div>
+  </div>
+
+  <div class="card">
+    <h3 class="anki-step"><span>1</span>Choose a deck</h3>
+    <label class="anki-drop" id="anki-drop">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M17 21h-10a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2h7l5 5v11a2 2 0 0 1 -2 2z"/><path d="M12 11v6"/><path d="M9.5 13.5l2.5 -2.5l2.5 2.5"/></svg>
+      <span class="anki-drop-title" id="anki-file-name">Choose an Anki deck, or drop it here</span>
+      <span class="anki-drop-sub" id="anki-file-info">The file name ends in .apkg</span>
+      <input type="file" id="anki-file" accept=".apkg">
+    </label>
+    <p class="hint">No deck yet? <a href="https://ankiweb.net/shared/decks" target="_blank" rel="noopener">Find a free
+    one on AnkiWeb</a>. There are decks for languages, medicine, geography and more.</p>
+  </div>
+
+  <div class="card" id="anki-step2">
+    <h3 class="anki-step"><span>2</span><span class="anki-step-text" id="anki-step2-title">Download it for the reader</span></h3>
+    <p class="hint" id="anki-empty">The decks in your file show up here.</p>
+    <div id="anki-pick" hidden>
+    <p class="hint" id="anki-sub-hint" hidden>Tick what you want to study. A deck includes the decks inside it.</p>
+    <div class="anki-decks" id="anki-decks"></div>
+    <button class="primary" id="anki-run" disabled>Download</button>
+    <div id="progress" hidden role="progressbar" aria-label="Progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="progress-bar"></div><div id="progress-text" aria-hidden="true"></div></div>
+    </div>
+  </div>
+  <div id="log" hidden role="log" aria-label="Messages" tabindex="0"></div>
+  <div id="sr-status" class="sr-only" role="status" aria-live="polite"></div>
+
+  <div class="card" id="anki-step3">
+    <h3 class="anki-step"><span>3</span>Put it on the reader</h3>
+    <p class="anki-done" id="anki-done" hidden></p>
+    <ol class="anki-copy">
+      <li><strong>Connect</strong>Put the SD card into your computer, or connect the reader with USB file transfer.</li>
+      <li><strong>Copy</strong><span id="anki-copy-text">Put the <code>.deck</code> file into the folder
+      <code>flashcards</code> on the SD card. If there is no such folder, make one.</span></li>
+      <li><strong>Study</strong>Put the card back into the reader and open Flashcards. Your deck is in the list.</li>
+    </ol>
+    <p class="hint">You need the <a href="https://github.com/eszter007/dessen-matcha-plugins/releases">Flashcards
+    plugin</a> 0.1.2 or newer on the reader.</p>
+  </div>
+
+  <div class="card anki-addon">
+    <h3>Do you use Anki on a computer?</h3>
+    <p>Then take the add-on <strong>Sync with Flashcards Plugin</strong> instead. With one click it copies your
+    decks to the SD card and brings your reviews back to Anki.</p>
+    <a class="anki-more" href="https://github.com/eszter007/dessen-matcha-plugins/blob/main/plugins/flashcards/docs/GUIDE.md#sync-with-the-sd-card">How to set it up</a>
+  </div>
+
+  <div class="anki-faq">
+    <h3>Questions</h3>
+    <details>
+      <summary>Where is my progress saved?</summary>
+      <p>On the reader. It does not go back to Anki. If you exported the deck from Anki with its progress, the
+      reader goes on from there.</p>
+    </details>
+    <details>
+      <summary>There is a new version of my deck. Do I lose my progress?</summary>
+      <p>No. Open the new file here, copy it to the reader, and replace the old one. Cards you know keep their
+      progress if it is the same deck in Anki.</p>
+    </details>
+    <details>
+      <summary>How do I remove a deck?</summary>
+      <p>Delete its <code>.deck</code> file from the folder <code>flashcards</code>. If you put the file back
+      later, your progress is still there.</p>
+    </details>
+    <details>
+      <summary>Is anything missing on the reader?</summary>
+      <p>Sound, scripts and buttons do not work there. If a card asks you to type the answer, the back shows the
+      right answer. Cards you suspended in Anki are left out.</p>
+    </details>
+    <details>
+      <summary>How do I export my own deck from Anki?</summary>
+      <p>Choose <strong>File → Export</strong>, pick <strong>Anki Deck Package (.apkg)</strong> and one deck, and
+      click <strong>Export</strong>.</p>
+    </details>
+  </div>
+</main>
+<footer>
+  Makes the same deck files as the Anki add-on in
+  <a href="https://github.com/eszter007/matcha-anki-server">matcha-anki-server</a>. Reads packages with
+  <a href="https://github.com/sql-js/sql.js">sql.js</a> and <a href="https://github.com/101arrowz/fzstd">fzstd</a> (MIT).
+  <p class="coffee"><a class="coffee-btn" href="https://buymeacoffee.com/eszter007" target="_blank" rel="noopener"><img src="css/coffee-cup.svg" alt="" width="15" height="22">Buy me a coffee</a>
+  <span>These tools are free. If one saved you an evening, a coffee keeps them going.</span></p>
+  <p class="legal"><a href="legal.html#impressum">Impressum / Imprint</a> · <a href="legal.html#datenschutz">Datenschutz / Privacy</a></p>
+</footer>
+<script src="js/binary.js"></script>
+<script src="js/zip.js"></script>
+<script src="js/common.js"></script>
+<script src="js/vendor/sqljs/sql-wasm.js"></script>
+<script src="js/vendor/fzstd/fzstd.js"></script>
+<script src="js/anki-core.js"></script>
+<script src="js/anki-ui.js"></script>
+</body>
+</html>

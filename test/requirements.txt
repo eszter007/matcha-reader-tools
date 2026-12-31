@@ -37,3 +37,6 @@ fonttools>=4.50
 #   macOS          brew install lzo
 readmdict>=0.1
 python-lzo>=1.14
+
+# anki/ -- the Anki deck converter (anki.html). Without it: the Anki cases skip.
+anki>=25.9
