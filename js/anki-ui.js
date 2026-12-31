@@ -48,32 +48,42 @@ function renderDeckList() {
   list.textContent = "";
   for (const deck of decks) {
     const label = document.createElement("label");
-    label.style.paddingLeft = `${(deck.name.split("::").length - 1) * 1.25}rem`;
+    label.style.paddingLeft = `${0.9 + (deck.name.split("::").length - 1) * 1.5}rem`;
     const box = document.createElement("input");
     box.type = "checkbox";
     box.value = deck.id;
     box.checked = !deck.name.includes("::");
     box.className = "anki-deck";
+    const name = document.createElement("span");
+    name.className = "name";
+    name.textContent = deck.name.split("::").pop();
     const count = document.createElement("span");
-    count.className = "hint";
+    count.className = "count";
     count.textContent = plural(deck.cards, "card");
-    label.append(box, ` ${deck.name.split("::").pop()} `, count);
+    label.append(box, name, count);
     list.append(label);
   }
+  $("anki-sub-hint").hidden = decks.length < 2;
+  $("anki-step2-title").textContent = decks.length < 2 ? "Download it for the reader" : "Pick your decks";
   updateSelection();
 }
 
-/* A ticked deck includes its subdecks, so their own boxes are switched off. */
+/* A ticked deck includes its subdecks: their boxes show as ticked and cannot be changed. */
 function updateSelection() {
   const byId = new Map(decks.map((d) => [d.id, d]));
-  for (const box of document.querySelectorAll(".anki-deck")) box.disabled = false;
+  for (const box of document.querySelectorAll(".anki-deck")) {
+    if (box.disabled) box.checked = false;  // ticked by its parent only
+    box.disabled = false;
+  }
   const ticked = selectedDecks();
   for (const box of document.querySelectorAll(".anki-deck")) {
     const covered = ticked.some((t) => isChildOf(byId.get(box.value).name, t.name));
     box.disabled = covered;
-    if (covered) box.checked = false;
+    box.checked = covered || ticked.includes(byId.get(box.value));
   }
-  $("anki-run").disabled = selectedDecks().length === 0;
+  const n = selectedDecks().length;
+  $("anki-run").disabled = n === 0;
+  $("anki-run").textContent = n > 1 ? `Download ${n} decks` : "Download deck";
 }
 
 function selectedDecks() {
@@ -82,23 +92,48 @@ function selectedDecks() {
     .map((b) => byId.get(b.value));
 }
 
+function showDecks(on) {
+  $("anki-pick").hidden = !on;
+  $("anki-empty").hidden = on;
+}
+
 async function openPackage(file) {
   clearLog();
-  $("anki-step2").hidden = true;
+  showDecks(false);
+  $("anki-done").hidden = true;
+  $("anki-drop").classList.add("chosen");
+  $("anki-file-name").textContent = file.name;
+  $("anki-file-info").textContent = "Opening…";
   if (apkg) { apkg.db.close(); apkg = null; }
   try {
-    logLine(`Reading ${file.name} (${formatBytes(file.size)})…`);
     await loadSql();
     apkg = await openApkg(await readFileBytes(file), { SQL, fzstd });
     collection = loadCollection(apkg.db);
     decks = listDecks(apkg.db, collection);
-    if (decks.length === 0) { logLine("No cards in this package.", "error"); return; }
-    logLine(`${plural(decks.length, "deck")} found.`);
+    if (decks.length === 0) throw new Error("There are no cards in this file");
+    const cards = decks.filter((d) => !d.name.includes("::")).reduce((n, d) => n + d.cards, 0);
+    $("anki-file-info").textContent = `${plural(cards, "card")}, ${formatBytes(file.size)}. Choose another file`;
+    announce(`${plural(decks.length, "deck")} found.`);
     renderDeckList();
-    $("anki-step2").hidden = false;
+    showDecks(true);
   } catch (e) {
-    logLine(`Error: ${e.message}. Is this an Anki deck package (.apkg)?`, "error");
+    $("anki-file-info").textContent = "This file did not open. Choose another file";
+    logLine(`${e.message}. Choose an Anki deck, a file that ends in .apkg.`, "error");
   }
+}
+
+/* Says what was downloaded and what to do with it. */
+function showDone(name, single, cards) {
+  const done = $("anki-done");
+  done.textContent = `${name} is in your downloads (${plural(cards, "card")}).`;
+  done.hidden = false;
+  const text = $("anki-copy-text");
+  const code = (t) => { const c = document.createElement("code"); c.textContent = t; return c; };
+  text.replaceChildren(...(single ? ["Put ", code(name)] : ["Unzip ", code(name), " and put the ", code(".deck"), " files"]),
+                       " into the folder ", code("flashcards"), " on the SD card. If there is no such folder, make one.");
+  announce(done.textContent);
+  const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  $("anki-step3").scrollIntoView({ behavior: calm ? "auto" : "smooth", block: "nearest" });
 }
 
 async function build() {
@@ -106,10 +141,12 @@ async function build() {
   if (!apkg || chosen.length === 0) return;
   const run = $("anki-run");
   run.disabled = true;
+  clearLog();
+  $("anki-done").hidden = true;
   const lock = new WakeLock();
   await lock.acquire();
   try {
-    const zip = new ZipWriter();
+    const files = [];
     const used = new Set();
     let total = 0;
     for (const deck of chosen) {
@@ -122,15 +159,22 @@ async function build() {
       let stem = base;
       for (let n = 2; used.has(stem.toLowerCase()); n++) stem = `${base} ${n}`;
       used.add(stem.toLowerCase());
-      zip.addFile(`flashcards/${stem}.deck`, concatBytes(made.parts));
+      files.push([`${stem}.deck`, made.parts]);
       total += made.cards;
-      logLine(`${deck.name}: ${plural(made.cards, "card")}, ${plural(made.images, "picture")}` +
-              (made.studied ? `, progress of ${plural(made.studied, "card")}` : "") +
-              (made.imagesMissing ? `; ${plural(made.imagesMissing, "picture")} missing or unreadable` : ""),
-              made.imagesMissing ? "warn" : "");
+      if (made.imagesMissing) {
+        logLine(`${deck.name}: ${plural(made.imagesMissing, "picture")} missing or not readable. The cards work without.`, "warn");
+      }
     }
-    downloadBlob(zip.toBlob(), chosen.length === 1 ? `${fileStem(chosen[0].name)}.zip` : "anki-decks.zip");
-    logLine(`Done: ${plural(total, "card")} in ${plural(chosen.length, "deck")}. Unzip the download at the root of the SD card.`);
+    const single = files.length === 1;
+    const name = single ? files[0][0] : "anki-decks.zip";
+    if (single) {
+      downloadBlob(new Blob(files[0][1]), name);
+    } else {
+      const zip = new ZipWriter();
+      for (const [file, parts] of files) zip.addFile(file, concatBytes(parts));
+      downloadBlob(zip.toBlob(), name);
+    }
+    showDone(name, single, total);
   } catch (e) {
     logLine(`Error: ${e.message}`, "error");
   } finally {
@@ -140,6 +184,25 @@ async function build() {
   }
 }
 
-$("anki-file").addEventListener("change", (e) => { if (e.target.files[0]) openPackage(e.target.files[0]); });
+$("anki-file").addEventListener("change", (e) => {
+  const file = e.target.files[0];
+  e.target.value = "";  // the same file can be chosen again
+  if (file) openPackage(file);
+});
 $("anki-run").addEventListener("click", build);
 $("anki-decks").addEventListener("change", updateSelection);
+
+// The whole page takes a dropped file, so a near miss does not make the browser open it.
+const isFile = (e) => e.dataTransfer && [...e.dataTransfer.types].includes("Files");
+let dragDepth = 0;
+const showDrag = (on) => $("anki-drop").classList.toggle("over", on);
+addEventListener("dragenter", (e) => { if (isFile(e)) { dragDepth++; showDrag(true); } });
+addEventListener("dragleave", (e) => { if (isFile(e) && --dragDepth <= 0) { dragDepth = 0; showDrag(false); } });
+addEventListener("dragover", (e) => { if (isFile(e)) e.preventDefault(); });
+addEventListener("drop", (e) => {
+  if (!isFile(e)) return;
+  e.preventDefault();
+  dragDepth = 0;
+  showDrag(false);
+  if (e.dataTransfer.files[0]) openPackage(e.dataTransfer.files[0]);
+});

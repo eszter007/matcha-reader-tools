@@ -605,10 +605,10 @@ function pictureBits(rgba, w, h, tw, th) {
 
 /* ------------------------------------------------------------------ decks */
 
-/* Decks with their card counts, subdecks included: [{ id, name, cards }], sorted by name. */
+/* Decks with their card counts, subdecks included and suspended cards left out: [{ id, name, cards }], sorted by name. */
 function listDecks(db, collection) {
   const counts = new Map();
-  for (const [did, odid, n] of rows(db, "SELECT CAST(did AS TEXT), CAST(odid AS TEXT), count() FROM cards GROUP BY did, odid")) {
+  for (const [did, odid, n] of rows(db, "SELECT CAST(did AS TEXT), CAST(odid AS TEXT), count() FROM cards WHERE queue != -1 GROUP BY did, odid")) {
     const home = odid !== "0" ? odid : did;
     counts.set(home, (counts.get(home) || 0) + n);
   }

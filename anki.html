@@ -33,45 +33,96 @@
   </details>
 </header>
 <main id="main" tabindex="-1">
+  <div class="anki-hero">
+    <div>
   <h2 class="with-icon"><svg class="title-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2z"/><path d="M7 3h10a4 4 0 0 1 4 4v10"/><path d="M7 10h6"/><path d="M7 14h4"/></svg>Anki Converter</h2>
-  <p class="lede">Puts Anki decks on the reader without Anki, a server or Wi-Fi: open an <code>.apkg</code>
-  file, pick decks, and copy the result to the SD card. You review them in the reader's
-  <strong>Flashcards</strong> plugin.</p>
-  <div class="notice">Do you use Anki on a computer? Take the add-on
-  <a href="https://github.com/eszter007/dessen-matcha-plugins/blob/main/plugins/flashcards/docs/GUIDE.md#sync-with-the-sd-card">Sync
-  with Flashcards Plugin</a> instead of this page. It also brings your reviews back to Anki.</div>
+      <p class="lede">Study Anki decks on your reader. Open a deck here, copy it to the SD card, and review it
+      in <strong>Flashcards</strong>. You do not need Anki, an account or Wi-Fi.</p>
+      <ul class="anki-points">
+        <li>Cards keep their own design, with pictures and furigana</li>
+        <li>The reader plans your reviews for you</li>
+        <li>Your deck stays in this browser</li>
+      </ul>
+    </div>
+    <div class="anki-shots" role="img" aria-label="Three flashcards on the reader: a Japanese word with a picture, a diagram of a cell, and a Chinese character">
+      <img src="images/anki-diagram.png" alt="" width="480" height="800">
+      <img src="images/anki-picture.png" alt="" width="480" height="800">
+      <img src="images/anki-hanzi.png" alt="" width="480" height="800">
+    </div>
+  </div>
+
   <div class="card">
-    <h3>1. Open an Anki deck</h3>
-    <label for="anki-file">Anki deck package</label>
-    <input type="file" id="anki-file" accept=".apkg,.colpkg">
-    <p class="hint">Shared decks from AnkiWeb are <code>.apkg</code> files. To export your own deck, choose
-    <strong>File → Export</strong> in Anki. The file stays in your browser.</p>
+    <h3 class="anki-step"><span>1</span>Choose a deck</h3>
+    <label class="anki-drop" id="anki-drop">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M17 21h-10a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2h7l5 5v11a2 2 0 0 1 -2 2z"/><path d="M12 11v6"/><path d="M9.5 13.5l2.5 -2.5l2.5 2.5"/></svg>
+      <span class="anki-drop-title" id="anki-file-name">Choose an Anki deck, or drop it here</span>
+      <span class="anki-drop-sub" id="anki-file-info">The file name ends in .apkg</span>
+      <input type="file" id="anki-file" accept=".apkg">
+    </label>
+    <p class="hint">No deck yet? <a href="https://ankiweb.net/shared/decks" target="_blank" rel="noopener">Find a free
+    one on AnkiWeb</a>. There are decks for languages, medicine, geography and more.</p>
   </div>
-  <div class="card" id="anki-step2" hidden>
-    <h3>2. Choose decks</h3>
-    <p class="hint" style="margin-top:0">A ticked deck includes its subdecks. Each ticked deck becomes one
-    deck on the reader.</p>
-    <div class="checks stacked" id="anki-decks"></div>
-    <button class="primary" id="anki-run" disabled>Build decks</button>
+
+  <div class="card" id="anki-step2">
+    <h3 class="anki-step"><span>2</span><span class="anki-step-text" id="anki-step2-title">Download it for the reader</span></h3>
+    <p class="hint" id="anki-empty">The decks in your file show up here.</p>
+    <div id="anki-pick" hidden>
+    <p class="hint" id="anki-sub-hint" hidden>Tick what you want to study. A deck includes the decks inside it.</p>
+    <div class="anki-decks" id="anki-decks"></div>
+    <button class="primary" id="anki-run" disabled>Download</button>
+    <div id="progress" hidden role="progressbar" aria-label="Progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="progress-bar"></div><div id="progress-text" aria-hidden="true"></div></div>
+    </div>
   </div>
-  <div id="progress" hidden role="progressbar" aria-label="Progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="progress-bar"></div><div id="progress-text" aria-hidden="true"></div></div>
-  <div id="log" hidden role="log" aria-label="Conversion log" tabindex="0"></div>
+  <div id="log" hidden role="log" aria-label="Messages" tabindex="0"></div>
   <div id="sr-status" class="sr-only" role="status" aria-live="polite"></div>
 
-  <div class="card info">
-    <h3>How to install</h3>
-    <ol class="compact">
-      <li>Unzip the download at the root of the SD card. It holds a folder named <code>flashcards</code>
-      with one <code>.deck</code> file per deck.</li>
-      <li>Open <strong>Flashcards</strong> on the reader. The deck is in the list.</li>
+  <div class="card" id="anki-step3">
+    <h3 class="anki-step"><span>3</span>Put it on the reader</h3>
+    <p class="anki-done" id="anki-done" hidden></p>
+    <ol class="anki-copy">
+      <li><strong>Connect</strong>Put the SD card into your computer, or connect the reader with USB file transfer.</li>
+      <li><strong>Copy</strong><span id="anki-copy-text">Put the <code>.deck</code> file into the folder
+      <code>flashcards</code> on the SD card. If there is no such folder, make one.</span></li>
+      <li><strong>Study</strong>Put the card back into the reader and open Flashcards. Your deck is in the list.</li>
     </ol>
-    <p class="hint">You need the Flashcards plugin 0.1.2 or newer. To remove a deck, delete its
-    <code>.deck</code> file.</p>
-    <p class="hint">Your progress stays on the reader. It does not go back to Anki. A newer file of the same
-    deck keeps your progress. If the package holds progress from Anki, the newer of the two counts for each
-    card.</p>
-    <p class="hint">Not on the reader: audio, scripts and buttons. Suspended cards are left out. For cards
-    where you type the answer, the back shows the expected answer.</p>
+    <p class="hint">You need the <a href="https://github.com/eszter007/dessen-matcha-plugins/releases">Flashcards
+    plugin</a> 0.1.2 or newer on the reader.</p>
+  </div>
+
+  <div class="card anki-addon">
+    <h3>Do you use Anki on a computer?</h3>
+    <p>Then take the add-on <strong>Sync with Flashcards Plugin</strong> instead. With one click it copies your
+    decks to the SD card and brings your reviews back to Anki.</p>
+    <a class="anki-more" href="https://github.com/eszter007/dessen-matcha-plugins/blob/main/plugins/flashcards/docs/GUIDE.md#sync-with-the-sd-card">How to set it up</a>
+  </div>
+
+  <div class="anki-faq">
+    <h3>Questions</h3>
+    <details>
+      <summary>Where is my progress saved?</summary>
+      <p>On the reader. It does not go back to Anki. If you exported the deck from Anki with its progress, the
+      reader goes on from there.</p>
+    </details>
+    <details>
+      <summary>There is a new version of my deck. Do I lose my progress?</summary>
+      <p>No. Open the new file here, copy it to the reader, and replace the old one. Cards you know keep their
+      progress if it is the same deck in Anki.</p>
+    </details>
+    <details>
+      <summary>How do I remove a deck?</summary>
+      <p>Delete its <code>.deck</code> file from the folder <code>flashcards</code>. If you put the file back
+      later, your progress is still there.</p>
+    </details>
+    <details>
+      <summary>Is anything missing on the reader?</summary>
+      <p>Sound, scripts and buttons do not work there. If a card asks you to type the answer, the back shows the
+      right answer. Cards you suspended in Anki are left out.</p>
+    </details>
+    <details>
+      <summary>How do I export my own deck from Anki?</summary>
+      <p>Choose <strong>File → Export</strong>, pick <strong>Anki Deck Package (.apkg)</strong> and one deck, and
+      click <strong>Export</strong>.</p>
+    </details>
   </div>
 </main>
 <footer>

@@ -1251,13 +1251,20 @@ async function testAnki(page, base) {
   }
   await page.goto(`${base}/anki.html`);
   await page.setInputFiles("#anki-file", path.join(fixtures, "test.apkg"));
-  await page.waitForSelector("#anki-step2:not([hidden])");
+  await page.waitForSelector("#anki-pick:not([hidden])");
   check("subdeck covered by its parent", await page.locator(".anki-deck:disabled").count() === 1);
   const zip = await downloadFromPage(page, () => page.click("#anki-run"));
+  check("several decks come as a zip", path.basename(zip) === "anki-decks.zip", path.basename(zip));
+  await page.uncheck(".anki-deck >> nth=0");
+  const one = await downloadFromPage(page, () => page.click("#anki-run"));
+  check("one deck comes as its file", path.basename(one) === "Vocab.deck", path.basename(one));
+  await page.setInputFiles("#anki-file", path.join(fixtures, "stems.json"));
+  await page.waitForSelector("#log .error");
+  check("another file is refused", await page.locator("#anki-pick").isHidden());
   const dir = path.join(OUT, "anki");
   unzipTo(zip, dir);
   for (const deck of ["Vocab", "Grammar"]) {
-    const made = deckSections(path.join(dir, "flashcards", `${deck}.deck`));
+    const made = deckSections(path.join(dir, `${deck}.deck`));
     const ref = deckSections(path.join(fixtures, `${deck}.deck`));
     check(`${deck}: same cards and progress as the add-on`, made[3][0].equals(ref[3][0]) && made[4][0].equals(ref[4][0]));
     const pictures = (s) => new Map((s[6] || []).map((b) => [b.subarray(2, 2 + b.readUInt16LE(0)).toString(),
